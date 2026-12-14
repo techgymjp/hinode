@@ -1,13 +1,24 @@
-// 日本語・英語の切り替え
-// 言語は「設定」で選んだもの（端末に保存）、なければ端末の言語（日本語以外は英語）。
-// 画面の文言は T（下の JA / EN）から取る。山・構造物・展望台の名前は localizeData() で英語にする。
+// 15 言語の切り替え（日本語・英語・i18n-langs.js の 13 言語）
+// 言語は「設定」で選んだもの（端末に保存）、なければ端末の言語（対応していない言語は英語）。
+// 画面の文言は T から取る。山・構造物・展望台の名前は localizeData() で英語（中国語では漢字）にする。
+import { LANGS } from './i18n-langs.js';
 
 const LANG_KEY = 'hinode.lang';
 export const LANG_PREF = (() => { try { return localStorage.getItem(LANG_KEY) || 'auto'; } catch { return 'auto'; } })();
-export const LANG = LANG_PREF === 'ja' || LANG_PREF === 'en'
-  ? LANG_PREF
-  : (/^ja\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || 'ja') ? 'ja' : 'en');
-export const EN = LANG === 'en';
+// 対応している言語（設定の選択肢と同じ値）
+export const SUPPORTED = ['ja', 'en', 'es', 'pt', 'de', 'fr', 'it', 'ko', 'zh', 'id', 'ru', 'vi', 'tr', 'th', 'ar'];
+function detectLang() {
+  const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'ja']);
+  for (const l of list) {
+    const c = String(l).toLowerCase().split('-')[0];
+    const code = c === 'in' ? 'id' : c; // 古い Android はインドネシア語を in と言う
+    if (SUPPORTED.includes(code)) return code;
+  }
+  return 'en';
+}
+export const LANG = SUPPORTED.includes(LANG_PREF) ? LANG_PREF : detectLang();
+// 日本語以外（山の名前を英語にする、など）
+export const EN = LANG !== 'ja';
 export function setLangPref(v) {
   try { if (v === 'auto') localStorage.removeItem(LANG_KEY); else localStorage.setItem(LANG_KEY, v); } catch { /* 保存できない環境 */ }
 }
@@ -98,6 +109,8 @@ const JA = {
   peakListOpt: (m) => `${m.yomi} ${m.elev}m`,
   uniqueName: (n, pref) => `${n}（${pref}）`,
   labelBig: (n, d) => `${n}（${d}）`,
+  alignName: (kind, short) => `${kind}${short}`,
+  sep: '・',
 };
 
 const EN_T = {
@@ -183,7 +196,85 @@ const EN_T = {
   uniqueName: (n, pref) => `${n} (${pref})`,
   labelBig: (n, d) => `${n} (${d})`,
 };
-export const T = EN ? EN_T : JA;
+EN_T.alignName = (kind, short) => `${kind} ${short}`;
+EN_T.sep = ' · ';
+EN_T.moonName = (age) => moonNameEn(age);
+
+// ---------------- 13 言語: i18n-langs.js の文言から T を組み立てる ----------------
+const fill = (tpl, v) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+function make(S) {
+  const loc = S.locale;
+  const utc = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 12));
+  const fmt = (o) => new Intl.DateTimeFormat(loc, { timeZone: 'UTC', ...o });
+  const fullDate = (p) => fmt({ weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }).format(utc(p.y, p.m, p.d));
+  const wd = [...Array(7)].map((_, i) => fmt({ weekday: 'short' }).format(utc(2023, 1, 1 + i))); // 2023/1/1 は日曜
+  const span = (days) => (days >= 365 ? S.span1y : fill(S.months, { n: Math.round(days / 30.4) }));
+  return {
+    appName: S.appName, dirs: S.dirs, wd,
+    classLabel: { 100: S.c100, 200: S.c200, 300: S.c300 },
+    error: (m) => fill(S.error, { m }), workerFail: S.workerFail,
+    hourLabel: (h) => `${h}:00`,
+    heightLabel: (g, t) => `<span class="h-ground">${fill(S.hGround, { g })}</span><span class="h-total">${fill(S.hTotal, { t })}</span>`,
+    ev: { sun: { rise: S.sunrise, set: S.sunset }, moon: { rise: S.moonrise, set: S.moonset } },
+    transit: { sun: S.solarNoon, moon: S.moonTransit },
+    selectedPlace: S.selectedPlace, currentPlace: S.currentPlace, sharedPlace: S.sharedPlace,
+    date: (p) => fullDate(p),
+    hidden: ` (${S.behind})`, onRidge: ` (${S.onRidge})`,
+    sunInfo: (dir, az, alt, v) => `${S.sun} ${dir} ${az}° · ${S.alt} ${alt}°${v}`,
+    moonInfo: (age, name, illum, dir, az, alt, v) => `${S.moonAge} ${age} ${name} · ${fill(S.lit, { p: illum })}\n${S.moon} ${dir} ${az}° · ${S.alt} ${alt}°${v}`,
+    diamond: S.diamond, pearl: S.pearl,
+    aside: (peak, right, rise) => fill(rise ? S.asideRise : S.asideSet, { peak, side: right ? S.right : S.left }),
+    calcEvents: S.calcEvents,
+    altitude: (a) => `${S.alt} ${a}°`,
+    notVisible: S.notVisible,
+    cal: (t) => `${S.std} ${t}`, calSame: S.calSame,
+    calDiff: (t, d) => `${S.std} ${t} (${d > 0 ? '+' : ''}${d} ${S.min})`,
+    noEvents: S.noEvents, sun: S.sun, moon: S.moon,
+    tapBody: (b, dir, az, alt) => `${b}: ${dir} ${az}° · ${S.alt} ${alt}°`,
+    tapPeak: (p, dir, az, dist) => `${p.name} · ${p.elev} m · ${dir} ${az}° · ${dist}\n${S.tapPeakHint}`,
+    monthTitle: (y, m) => fmt({ year: 'numeric', month: 'long' }).format(utc(y, m, 1)),
+    calculating: S.calculating, hid: S.hid,
+    tableHead: `<th>${S.day}</th><th>${S.sunrise}</th><th>${S.sunset}</th><th>${S.moonrise}</th><th>${S.moonset}</th><th>${S.moonAge}<small>${S.noon}</small></th>`,
+    peakOption: (p, dir, az, dist) => `${p.name} (${p.elev} m · ${dir} ${az}° · ${dist})`,
+    noPeaks: S.noPeaks,
+    alignNote: (reward) => fill(S.alignNote, { span: reward ? S.span2mAd : S.span1y }),
+    span, spanCalc: (x) => fill(S.searching, { s: x }),
+    center: S.center, above: S.above, below: S.below,
+    newMoonNote: ` · ${S.newMoonNote}`, brightSky: ` · ${S.brightSky}`,
+    alignDate: (pp, w, time) => `${fullDate(pp)}<b>${time}</b>`,
+    alignKind: (kind, peak, rising, fuji) => `${fill(fuji ? S.alignFmt : S.alignFmtPeak, { kind, name: peak })} · ${rising ? S.rising : S.setting}`,
+    moonAgeShort: (a) => ` · ${S.moonAge} ${a}`,
+    alignNone: (x, year) => fill(S.alignNone, { s: x }) + (year ? ` (${S.neverPass})` : ''),
+    adUnavailable: S.adUnavailable, bgmOn: `♪ ${S.music}`, bgmOff: `♪ ${S.off}`,
+    shareText: (place, p, time) => `${fill(S.shareText, { place, date: fullDate(p), time })} #SunriseMoonriseSimulator`,
+    shareDialog: S.shareDialog, urlCopied: S.urlCopied,
+    followOff: S.followOff, noCompass: S.noCompass, followOn: S.followOn, preparing: S.preparing,
+    loadingTerrain: (n) => (n ? fill(S.loadingTerrainAt, { n }) : S.loadingTerrain),
+    calcPeaks: S.calcPeaks, calcHorizon: S.calcHorizon, calcRise: S.calcRise,
+    noteSummit: (n, e) => fill(S.noteSummit, { n, e }), noteDeck: (n, d) => fill(S.noteDeck, { n, d }),
+    noteUrban: S.noteUrban, noteCompass: S.noteCompass, noteNoCompass: S.noteNoCompass, noteSlider: S.noteSlider,
+    loadFailed: (m) => fill(S.loadFailed, { m }), noGeo: S.noGeo, outsideJapan: S.outsideJapan,
+    noPosition: S.noPosition, noPositionShort: S.noPositionShort,
+    sharedStart: (n) => fill(S.sharedStart, { n }),
+    pickAlign: S.pickAlign, pickTap: S.pickTap,
+    pickDeck: (n, d) => fill(S.pickDeck, { n, d }), pickSummit: ` ${S.summit}`,
+    gsiTiles: 'GSI Tiles', deckPrompt: S.deckPrompt,
+    deckOption: (n, d) => `${n} (${d} m)`,
+    peakTooltip: (m, cls) => `${m.name} ${m.elev} m${cls ? ' (' + cls + ')' : ''}`,
+    peakListOpt: (m) => `${m.ja || ''} ${m.elev} m`,
+    uniqueName: (n, pref) => `${n} (${pref})`,
+    labelBig: (n, d) => `${n} (${d})`,
+    // ダイヤモンド／パール○○（富士山は「Fuji」を使う言い方、ほかの山は山の名前）
+    alignName: (kind, short, fuji) => fill(fuji ? S.alignFmt : S.alignFmtPeak, { kind, name: short }),
+    sep: ' · ',
+    moonName: (age) => {
+      const i = age < 1.0 || age >= 28.5 ? 0 : age < 6.3 ? 1 : age < 8.3 ? 2 : age < 13.8 ? 3 : age < 15.6 ? 4 : age < 21.3 ? 5 : age < 23.3 ? 6 : 7;
+      return S.phases[i];
+    },
+  };
+}
+export const LANG_S = LANGS[LANG] || null;
+export const T = LANG === 'ja' ? JA : LANG_S ? make(LANG_S) : EN_T;
 
 // 月齢から月の呼び名（英語）
 export function moonNameEn(age) {
@@ -243,10 +334,31 @@ const STATIC_EN = [
   ['#loading-text', 'text', 'Loading terrain…'],
   ['meta[name=description]', 'content', 'A web tool that simulates sunrise, sunset, moonrise, moonset and moon age with real terrain, by date and minute.'],
 ];
-export function applyStatic() {
-  document.documentElement.lang = LANG;
-  if (!EN) return;
-  for (const [sel, prop, val] of STATIC_EN) {
+// 13 言語の固定の文言（[場所, 書き換えるもの, i18n-langs.js のキー]）。ここにないものは英語のまま
+const STATIC_KEYS = [
+  ['title', 'text', 'appName'], ['#btn-home', 'html', (S) => `⌂ ${S.top}`],
+  ['#btn-now', 'text', 'now'], ['#btn-labels', 'text', 'names'], ['#btn-table', 'text', 'month'],
+  ['#btn-follow', 'text', 'compass'], ['#btn-share', 'text', 'share'],
+  ['#table-modal .modal-note', 'text', 'tableNote'], ['#align-modal .modal-title', 'text', 'alignTitle'],
+  ['#btn-align-run', 'text', 'search'], ['#btn-align-year', 'text', 'watchAd'],
+  ['#start h1', 'html', 'h1'], ['#start .lead', 'html', 'lead'], ['#start .date-pick', 'first-text', (S) => `${S.dateLabel} `],
+  ['#btn-start', 'text', 'viewHere'], ['#btn-start-place', 'text', 'choosePoint'], ['#btn-start-align', 'text', 'forecastBtn'],
+  ['#play-link', 'text', 'playLink'], ['#start .note', 'html', 'note'], ['.settings summary', 'text', 'settings'],
+  ['#opt-source', 'label-text', 'elevData'], ['#opt-source option[value=gsi]', 'text', 'gsiElev'],
+  ['#opt-speed', 'label-text', 'speed'],
+  ['#opt-speed option[value="1"]', 'text', 'sp1'], ['#opt-speed option[value="5"]', 'text', 'sp5'],
+  ['#opt-speed option[value="20"]', 'text', 'sp20'], ['#opt-speed option[value="60"]', 'text', 'sp60'],
+  ['#opt-speed option[value="0.0166667"]', 'text', 'spReal'],
+  ['#opt-sfx', 'label-text', 'sfx'], ['#opt-buildings', 'label-text', 'buildings'], ['#opt-snow', 'label-text', 'snow'],
+  ['#opt-snow option[value=auto]', 'text', 'snowAuto'], ['#opt-snow option[value="0"]', 'text', 'snowNone'],
+  ['#opt-snow option[value="2600"]', 'text', 'snowSummit'], ['#opt-snow option[value="1800"]', 'text', 'snowWinter'],
+  ['.app-foot a', 'text', 'privacyText'], ['#btn-ad-privacy', 'text', 'adSettings'],
+  ['#search', 'placeholder', 'searchPh'], ['#btn-here', 'text', 'here'],
+  ['#picker-info', 'text', 'pickTap'], ['#btn-picker-cancel', 'text', 'back'], ['#btn-picker-ok', 'text', 'viewPoint'],
+  ['#loading-text', 'text', 'loadingTerrain'],
+];
+function setStatic(list) {
+  for (const [sel, prop, val] of list) {
     const el = document.querySelector(sel);
     if (!el) continue;
     if (prop === 'text') el.textContent = val;
@@ -254,6 +366,14 @@ export function applyStatic() {
     else if (prop === 'first-text') { const n = [...el.childNodes].find((c) => c.nodeType === 3); if (n) n.textContent = val; }
     else if (prop === 'label-text') { const n = [...el.parentElement.childNodes].find((c) => c.nodeType === 3 && c.textContent.trim()); if (n) n.textContent = val + '\n'; }
     else el.setAttribute(prop, val);
+  }
+}
+export function applyStatic() {
+  document.documentElement.lang = LANG_S ? LANG_S.locale.split('-u-')[0] : LANG;
+  if (LANG === 'ja') return;
+  setStatic(STATIC_EN);
+  if (LANG_S) {
+    setStatic(STATIC_KEYS.map(([sel, prop, key]) => [sel, prop, typeof key === 'function' ? key(LANG_S) : LANG_S[key]]));
   }
 }
 
@@ -344,7 +464,10 @@ export function mountainEn(yomi) {
 // データの名前を、英語のときは英語に書き換える（元の名前は ja に残す）
 export function localizeData(mountains, structures, observatories) {
   if (!EN) return;
-  for (const m of mountains) {
+  // 中国語（繁体字）: 山の名前は漢字のまま読めるので変えない（県 → 縣）。構造物・展望台は英語名
+  if (LANG_S && LANG_S.kanjiNames) {
+    for (const m of mountains) { m.ja = m.name; m.yomi = m.name; m.pref = (m.pref || '').replace(/県/g, '縣'); }
+  } else for (const m of mountains) {
     const e = mountainEn(m.yomi);
     m.ja = m.name; m.name = e.full; m.base = e.base;
     m.yomi = m.ja; // 英語表示では読みの代わりに漢字を添える

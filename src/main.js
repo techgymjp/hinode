@@ -4,7 +4,7 @@ import STRUCTURES from './data/structures.js';
 import OBSERVATORIES from './data/observatories.js';
 const L = window.L;
 import { createBgm } from './bgm.js';
-import { T, EN, LANG_PREF, setLangPref, applyStatic, localizeData, moonNameEn } from './i18n.js';
+import { T, LANG, LANG_PREF, setLangPref, applyStatic, localizeData } from './i18n.js';
 import {
   sunPosition, moonPosition, moonPhase, moonAge, moonName, bearingOnSky,
   JST, jstMidnight, jstParts, fmtHM,
@@ -674,7 +674,7 @@ function updateInfo() {
     return '';
   };
   $('info-sun').textContent = T.sunInfo(dirName(sun.az), sun.az.toFixed(1), sun.appAlt.toFixed(1), vis(sun));
-  $('info-moon').textContent = T.moonInfo(age.toFixed(1), EN ? moonNameEn(age) : moonName(age), Math.round(ph.illum * 100), dirName(moon.az), moon.az.toFixed(1), moon.appAlt.toFixed(1), vis(moon));
+  $('info-moon').textContent = T.moonInfo(age.toFixed(1), T.moonName ? T.moonName(age) : moonName(age), Math.round(ph.illum * 100), dirName(moon.az), moon.az.toFixed(1), moon.appAlt.toFixed(1), vis(moon));
   const ic = $('moon-icon'), ictx2 = ic.getContext('2d');
   ictx2.clearRect(0, 0, ic.width, ic.height);
   drawMoonDisc(ictx2, 22, 22, 18, ph.illum, ph.waxing ? 90 : -90);
@@ -703,9 +703,11 @@ function horizonAlt(az) {
 
 // ダイヤモンド富士・パール富士のように呼ぶときの山の名前
 const isFuji = (p) => (p.ja || p.name) === '富士山';
-const shortName = (p) => (isFuji(p) ? (EN ? 'Fuji' : '富士') : (EN ? (p.base || p.name) : p.name));
+// 漢字の山名をそのまま使う言語（日本語・中国語）
+const KANJI = LANG === 'ja' || LANG === 'zh';
+const shortName = (p) => (isFuji(p) ? (KANJI ? '富士' : 'Fuji') : (KANJI ? p.name : (p.base || p.name)));
 // ダイヤモンド富士・パール○○
-const alignName = (kind, p) => (EN ? `${kind} ${shortName(p)}` : `${kind}${shortName(p)}`);
+const alignName = (kind, p) => T.alignName(kind, shortName(p), isFuji(p));
 // 出没の方角にある山（稜線がその山なら山の名前を付ける）
 function peakAt(e, body) {
   let best = null, bd = 1.5;
@@ -752,7 +754,7 @@ function renderEvents() {
     const diff = it.cal ? Math.round((it.e.t - it.cal.t) / MIN) : null;
     const diffTxt = diff === null ? '' : diff === 0 ? T.calSame : T.calDiff(fmtHM(it.cal.t), diff);
     const pk = peakAt(it.e, it.body);
-    return `<button class="ev ${it.body}" data-i="${i}"><span class="ev-name">${ico(it.body, type)} ${name}</span><b>${fmtHM(it.e.t)}</b><span class="ev-sub">${dirName(it.e.az)} ${it.e.az.toFixed(0)}°${pk ? (EN ? ' · ' : '・') + pk : ''}</span><span class="ev-sub">${diffTxt}</span></button>`;
+    return `<button class="ev ${it.body}" data-i="${i}"><span class="ev-name">${ico(it.body, type)} ${name}</span><b>${fmtHM(it.e.t)}</b><span class="ev-sub">${dirName(it.e.az)} ${it.e.az.toFixed(0)}°${pk ? T.sep + pk : ''}</span><span class="ev-sub">${diffTxt}</span></button>`;
   }).join('') || `<div class="ev-wait">${T.noEvents}</div>`;
   box.querySelectorAll('.ev').forEach((b) => b.addEventListener('click', () => {
     const it = items[+b.dataset.i];
@@ -1154,7 +1156,7 @@ async function runAlign(days = alignDays()) {
       if (ph.illum < 0.08) note = T.newMoonNote;
       else if (sunAlt > -4) note = T.brightSky;
     }
-    return `<li data-t="${a.t}" class="${isSun ? 'sun' : 'moon'}"><span class="a-date">${T.alignDate(pp, WD[pp.wd], fmtHM(a.t))}</span><span class="a-kind">${T.alignKind(name, shortName(p), a.rising)}</span><span class="a-sub">${center}${isSun ? '' : T.moonAgeShort(moonAge(a.t).toFixed(1))}${note}</span></li>`;
+    return `<li data-t="${a.t}" class="${isSun ? 'sun' : 'moon'}"><span class="a-date">${T.alignDate(pp, WD[pp.wd], fmtHM(a.t))}</span><span class="a-kind">${T.alignKind(name, shortName(p), a.rising, isFuji(p))}</span><span class="a-sub">${center}${isSun ? '' : T.moonAgeShort(moonAge(a.t).toFixed(1))}${note}</span></li>`;
   });
   $('align-body').innerHTML = rows.length
     ? `<ul class="align-list">${rows.join('')}</ul>`
