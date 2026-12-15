@@ -73,13 +73,16 @@ select, input[type=date] { font: inherit; color: #1d2b3a; background: #f4f6fa; b
   position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--timebar-h, 170px) + 10px + var(--safe-bottom));
   display: flex; flex-direction: column; align-items: center; gap: 5px; width: 92px;
 }
+/* 言語によって高さの表示が長いので、枠を少し広げ、地上からの高さは折り返す */
+html:not([lang=ja]) #height-ctrl { width: 112px; }
 #height-ctrl button { width: 46px; height: 46px; padding: 0; font-size: 18px; background: var(--glass); }
 #height-label {
   background: rgba(10, 20, 34, 0.85); padding: 4px 6px; border-radius: 10px; text-align: center;
   line-height: 1.25; width: 100%; font-weight: 700; text-shadow: 0 1px 2px #000;
 }
-#height-label .h-ground { display: block; font-size: 12px; opacity: 0.9; white-space: nowrap; }
+#height-label .h-ground { display: block; font-size: 12px; opacity: 0.9; white-space: normal; line-height: 1.2; }
 #height-label .h-total { display: block; font-size: 15px; color: #ffd166; white-space: nowrap; }
+html:not([lang=ja]) #height-label .h-total { font-size: 13px; }
 
 /* 下部: 時刻パネル */
 #timebar {
