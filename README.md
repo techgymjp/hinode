@@ -70,6 +70,11 @@ Leaflet は `vendor/leaflet/` に同梱しています。位置情報とコン�
   - 全画面広告：トップから景色を見始めるとき、景色からトップへ戻るとき（毎回）
   - リワード広告：ダイヤモンド・パール予報は 2 か月分まで無料で、広告を最後まで見ると 1 年分を探せる
 
+## ストア画像（15 言語）
+
+`fastlane/metadata/android/<locale>/images/` に、言語ごとのスクリーンショット（`phoneScreenshots/1.png`〜`6.png`、1080×1920）とフィーチャーグラフィック（`featureGraphic.png`、1024×500）を置いています。
+ロケールは ja-JP, en-US, es-419, pt-BR, de-DE, fr-FR, it-IT, ko-KR, zh-TW, id, ru-RU, vi, tr-TR, th, ar。画面はそれぞれの言語のアプリ画面、キャプションはその言語、フィーチャーグラフィックのタイトルは Google Play に登録済みのその言語のタイトルです。
+
 ## ライセンス
 
 著作権はテックジム株式会社に帰属します（All rights reserved）。許可なく複製・改変・再配布すること、Web サイトやアプリ（Google Play、App Store など）として公開・販売すること、名前・ロゴ・アイコン・画像を使うことを禁止します。

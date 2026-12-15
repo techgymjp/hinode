@@ -1,6 +1,6 @@
 {
   "name": "hinode",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "日の出・月の出シミュレーター 地形を考慮した日の出・日の入り・月の出・月の入り・月齢（Web / Android）",
   "scripts": {
